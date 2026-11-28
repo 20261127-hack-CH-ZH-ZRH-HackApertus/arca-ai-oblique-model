@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "kind": "paired_visual_probe",
+  "model": "oblique-rgb-ridge",
+  "stage": "visual_evidence_only",
+  "device": "cpu",
+  "split": {
+    "method": "sha256(product_id)%5",
+    "fit_original_images": 384,
+    "fit_variant_images": 17,
+    "holdout_images": 160,
+    "holdout_products": 152,
+    "holdout_ids_sha256": "29292aaca9075a072fce950a8125081630cb8716c18f9eb5f6f07837fe79c4a1"
+  },
+  "arms": {
+    "original": {
+      "fit_images": 384,
+      "macro_f1": 0.2712984549621987,
+      "weighted_f1": 0.6188232276634644,
+      "scored_cells": 743,
+      "by_dimension": {
+        "subject": {
+          "support": 151,
+          "macro_f1": 0.1479145854145854,
+          "weighted_f1": 0.48597553109142516
+        },
+        "background": {
+          "support": 130,
+          "macro_f1": 0.40162107396149943,
+          "weighted_f1": 0.8089876081365442
+        },
+        "perspective": {
+          "support": 107,
+          "macro_f1": 0.08007326007326007,
+          "weighted_f1": 0.16251754476053543
+        },
+        "individuals": {
+          "support": 130,
+          "macro_f1": 0.4881889763779528,
+          "weighted_f1": 0.9388249545729861
+        },
+        "text_classification": {
+          "support": 147,
+          "macro_f1": 0.22627533193570928,
+          "weighted_f1": 0.7728518661133217
+        },
+        "text_language": {
+          "support": 78,
+          "macro_f1": 0.283717502010185,
+          "weighted_f1": 0.3613989512676192
+        }
+      }
+    },
+    "augmented": {
+      "fit_images": 401,
+      "macro_f1": 0.28046670725402073,
+      "weighted_f1": 0.6257626651402435,
+      "scored_cells": 743,
+      "by_dimension": {
+        "subject": {
+          "support": 151,
+          "macro_f1": 0.1479145854145854,
+          "weighted_f1": 0.48597553109142516
+        },
+        "background": {
+          "support": 130,
+          "macro_f1": 0.40162107396149943,
+          "weighted_f1": 0.8089876081365442
+        },
+        "perspective": {
+          "support": 107,
+          "macro_f1": 0.1350827738241926,
+          "weighted_f1": 0.21070447976284287
+        },
+        "individuals": {
+          "support": 130,
+          "macro_f1": 0.4881889763779528,
+          "weighted_f1": 0.9388249545729861
+        },
+        "text_classification": {
+          "support": 147,
+          "macro_f1": 0.22627533193570928,
+          "weighted_f1": 0.7728518661133217
+        },
+        "text_language": {
+          "support": 78,
+          "macro_f1": 0.283717502010185,
+          "weighted_f1": 0.3613989512676192
+        }
+      }
+    }
+  },
+  "delta_macro_f1": 0.009168252291822054
+}
