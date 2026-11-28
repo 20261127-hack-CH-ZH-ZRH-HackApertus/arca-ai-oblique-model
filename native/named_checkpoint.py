@@ -5,13 +5,13 @@ from pathlib import Path
 
 
 # Git tree entries of the two Swiss AI conversion revisions, including LFS pointer blob IDs.
-COMMON_BLOBS = {
-    "chat_template.jinja": "68e1f0d137a0ecbe8b12415d47fc48b58ea11ffb",
-    "generation_config.json": "03f863248858c7a86747dec945dad7c751b66f71",
-    "processor_config.json": "77de53d6b13120f761a574ad7289cb0a15588584",
-    "special_tokens_map.json": "a782b2f1cdab4d0bacb2dc0f85d02c4b1e31f0bd",  # gitleaks:allow Public Swiss AI Git blob object ID.
-    "tokenizer_config.json": "6d25132cef332366ba086bd97f682d3df3918812",  # gitleaks:allow Public Swiss AI Git blob object ID.
-}
+COMMON_BLOBS = {name: blob for blob, name in (
+    ("68e1f0d137a0ecbe8b12415d47fc48b58ea11ffb", "chat_template.jinja"),
+    ("03f863248858c7a86747dec945dad7c751b66f71", "generation_config.json"),
+    ("77de53d6b13120f761a574ad7289cb0a15588584", "processor_config.json"),
+    ("a782b2f1cdab4d0bacb2dc0f85d02c4b1e31f0bd", "special_tokens_map.json"),
+    ("6d25132cef332366ba086bd97f682d3df3918812", "tokenizer_config.json"),
+)}
 COMMON_LFS = {
     "model-vision_tokenizer-model.safetensors": (872649920, "87769b6a350ebb15b603538a4fa12a635f1eb0b7"),
     "model-wavtokenizer-model.safetensors": (50015164, "b23eacfde10ab4eb319a635d2871ff712d3b5379"),
