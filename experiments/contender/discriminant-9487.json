@@ -1,0 +1,85 @@
+{
+  "method": "pooled_gaussian_native_linear_blend",
+  "fit_images": 9487,
+  "holdout_images": 2382,
+  "holdout_products": 1455,
+  "inner_selections": {
+    "subject": {
+      "macro_f1": 0.6358088254928589,
+      "shrink": 2.0,
+      "prior": 1.0,
+      "blend": 0.7
+    },
+    "background": {
+      "macro_f1": 0.9089222550392151,
+      "shrink": 2.0,
+      "prior": 0.0,
+      "blend": 1.0
+    },
+    "perspective": {
+      "macro_f1": 0.5549992322921753,
+      "shrink": 0.3,
+      "prior": 1.0,
+      "blend": 0.7
+    },
+    "individuals": {
+      "macro_f1": 0.9575239419937134,
+      "shrink": 0.3,
+      "prior": 0.0,
+      "blend": 0.0
+    },
+    "text_classification": {
+      "macro_f1": 0.5892487168312073,
+      "shrink": 0.3,
+      "prior": 0.0,
+      "blend": 1.0
+    },
+    "text_language": {
+      "macro_f1": 0.36524325609207153,
+      "shrink": 2.0,
+      "prior": 1.0,
+      "blend": 0.7
+    }
+  },
+  "frozen_at_utc": "2026-11-28T13:09:46.025856+00:00",
+  "adapter_sha256": "f906c640101e39b5873c074c626e9599f59563d547b819ce9b10fee2985530a6",
+  "holdout_ids_sha256": "c4a57a81ba5ebb852180a7c8806cea1356e46c140b2923a20b6803a4978e2f46",
+  "fitted": {
+    "macro_f1": 0.735475915793785,
+    "weighted_f1": 0.872156478766296,
+    "scored_cells": 10803,
+    "by_dimension": {
+      "subject": {
+        "support": 2210,
+        "macro_f1": 0.7226930036408524,
+        "weighted_f1": 0.8395480421593374
+      },
+      "background": {
+        "support": 1959,
+        "macro_f1": 0.8710591886145269,
+        "weighted_f1": 0.9428394960068146
+      },
+      "perspective": {
+        "support": 1522,
+        "macro_f1": 0.5412352100038229,
+        "weighted_f1": 0.6504138787337693
+      },
+      "individuals": {
+        "support": 1960,
+        "macro_f1": 0.9772621569944706,
+        "weighted_f1": 0.9943978230609518
+      },
+      "text_classification": {
+        "support": 2148,
+        "macro_f1": 0.7428144080291434,
+        "weighted_f1": 0.9275168906249519
+      },
+      "text_language": {
+        "support": 1004,
+        "macro_f1": 0.5577915274798937,
+        "weighted_f1": 0.7850864109244539
+      }
+    }
+  },
+  "elapsed_seconds": 21.90036344500004
+}
