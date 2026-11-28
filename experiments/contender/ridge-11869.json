@@ -1,0 +1,69 @@
+{
+  "method": "native_apertus_locked_all_training_ridge",
+  "settings": {
+    "ridge": 0.3,
+    "balance": 0.5,
+    "logit_scale": 12.0
+  },
+  "checkpoint_sha256": "9ce6bcb0adfd339f347b01414d8a55a4a7d22da4518805299871dd6017df7674",
+  "protocol_sha256": "1ca94fd68b73f074050085553c3f3bf0a163e1e6143213801980c0505545d084",
+  "max_pixels": 65536,
+  "adapter_sha256": "82a1d2f231da66ad52e128317193e0327ea070c5d169efa18764bb5f0302280e",
+  "adapter_bytes": 672064,
+  "frozen_at_utc": "2026-11-28T13:07:33.091031+00:00",
+  "original_train_parts": {
+    "fit": 9487,
+    "former_holdout": 2382
+  },
+  "fit_images": 11869,
+  "fit_products": 7258,
+  "fit_ids_sha256": "6463375c71df5bf32540de5f300dd2ac7630169a9f5e9327c834b18236099dd5",
+  "source_selection_adapter_sha256": "a56a50a61fa866eb43fa58d5ca69a952aacc38da2a8c32b161aa4cba8b5c235f",
+  "production_holdout_score": null,
+  "validation_rotation": {
+    "salt": "refit-originals-rotation-2/",
+    "fit_images": 9447,
+    "fit_ids_sha256": "bab7a92b73cef9f4dc57b3525e583055073bcd4918a6693a70cd52543493cc87",
+    "holdout_images": 2422,
+    "holdout_ids_sha256": "3c3497f40bebce39573133afe7f5985d56ef77cc71d241345b97ac93963a8e17",
+    "holdout_products": 1451,
+    "scored_fold_model": {
+      "macro_f1": 0.7327270187504632,
+      "weighted_f1": 0.8790987269562026,
+      "scored_cells": 10887,
+      "by_dimension": {
+        "subject": {
+          "support": 2262,
+          "macro_f1": 0.6971367224441823,
+          "weighted_f1": 0.8490567095550523
+        },
+        "background": {
+          "support": 1951,
+          "macro_f1": 0.9113838136831568,
+          "weighted_f1": 0.9650362140374024
+        },
+        "perspective": {
+          "support": 1513,
+          "macro_f1": 0.5592192580041279,
+          "weighted_f1": 0.6502477735133789
+        },
+        "individuals": {
+          "support": 1952,
+          "macro_f1": 0.9756153275084233,
+          "weighted_f1": 0.9928068779483809
+        },
+        "text_classification": {
+          "support": 2177,
+          "macro_f1": 0.7090406722816747,
+          "weighted_f1": 0.9323888053074664
+        },
+        "text_language": {
+          "support": 1032,
+          "macro_f1": 0.5439663185812147,
+          "weighted_f1": 0.7905054007135086
+        }
+      }
+    }
+  },
+  "elapsed_seconds": 16.318408002998694
+}
