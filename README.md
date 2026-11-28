@@ -27,7 +27,7 @@ docker compose --env-file .env.example config --quiet
 docker compose --profile verify run --rm scan
 ```
 
-The service exposes `GET /healthz` for liveness, `GET /readyz` for model availability and `POST /v1/classify` with a bearer credential. Submit a JSON object containing `image_base64` and optionally `metadata` with `product_title`, `product_type`, `brand`, `category`, and `subcategory`. Responses contain `model`, `labels` (all six dimensions), and measured stage durations under `trace`. Native mode additionally supplies the conditional probabilities for each field in `heads`. HTTP mode can supply up to three ranked helper candidates per field under `helper_evidence`. The ranking scores are linear model outputs. An unavailable upstream model, wrong model identifier or invalid output fails the request.
+The service exposes `GET /healthz` for liveness, `GET /readyz` for model availability and `POST /v1/classify` with a bearer credential. Submit a JSON object containing `image_base64` and optionally `metadata` with `product_title`, `product_type`, `brand`, `category`, and `subcategory`. Responses contain `model`, `labels` (all six dimensions), and measured stage durations under `trace`, a unique `trace_id` for this call, and the SHA-256 of the supplied file bytes in `image_sha256`. Native mode additionally supplies the conditional probabilities for each field in `heads`. HTTP mode can supply up to three ranked helper candidates per field under `helper_evidence`. The ranking scores are linear model outputs. An unavailable upstream model, wrong model identifier or invalid output fails the request.
 
 ## Fit and evaluate
 

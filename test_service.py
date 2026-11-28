@@ -1,5 +1,6 @@
 import base64
 import io
+import hashlib
 import json
 import unittest
 
@@ -58,7 +59,12 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(value.json()["labels"], LABELS)
         self.assertEqual([s["step"] for s in value.json()["trace"]], ["decode_image", "apertus_classify"])
         self.assertNotIn("heads", value.json())
-        self.assertEqual(self.model.calls, 1)
+        digest = hashlib.sha256(base64.b64decode(photo()["image_base64"])).hexdigest()
+        self.assertEqual(value.json()["image_sha256"], digest)
+        second = self.client.post("/v1/classify", json=photo(), headers=self.headers)
+        self.assertNotEqual(value.json()["trace_id"], second.json()["trace_id"])
+        self.assertEqual(second.json()["image_sha256"], digest)
+        self.assertEqual(self.model.calls, 2)
 
     def test_requires_native_answer(self):
         self.model.result = {**LABELS, "subject": "bad-output"}
@@ -73,7 +79,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.model.calls, 0)
 
     def test_prompt_preserves_inline_pixels_and_treats_catalogue_as_data(self):
-        image, _ = decode_input(photo(), self.config)
+        image, _, _ = decode_input(photo(), self.config)
         label = "untrusted title"
         messages = image_message(image, {"product_title": label}, None)
         self.assertNotIn(label, messages[0]["content"])

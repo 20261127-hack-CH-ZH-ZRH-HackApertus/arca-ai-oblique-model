@@ -4,6 +4,7 @@ import hmac
 import json
 from contextlib import asynccontextmanager
 from time import monotonic
+from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -68,8 +69,8 @@ def create_app(settings=None, upstream=None):
     @app.post("/v1/classify")
     async def classify(request: Request):
         config = app.state.config
-        bearer = request.headers.get("authorization", "").encode()
-        if not hmac.compare_digest(bearer, ("Bearer " + config.api_key).encode()):
+        bearer = request.headers.getlist("authorization")
+        if len(bearer) != 1 or not hmac.compare_digest(bearer[0].encode(), ("Bearer " + config.api_key).encode()):
             return response({"error": "valid bearer credential required"}, 401)
         if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
             return response({"error": "send application/json"}, 415)
@@ -85,7 +86,7 @@ def create_app(settings=None, upstream=None):
                             return response({"error": "request exceeds the size limit"}, 413)
                         body.extend(chunk)
                 payload = json.loads(body, object_pairs_hook=json_object)
-                image, metadata = await asyncio.to_thread(decode_input, payload, config)
+                image, metadata, source_digest = await asyncio.to_thread(decode_input, payload, config)
             except (ValueError, RecursionError):
                 return response({"error": "invalid image or metadata"}, 422)
             except TimeoutError:
@@ -106,7 +107,8 @@ def create_app(settings=None, upstream=None):
             except (ModelFailure, ValueError, RuntimeError):
                 return response({"error": "Apertus could not return six valid labels"}, 502)
             trace.append({"step": "apertus_classify", "duration_ms": round((monotonic() - started) * 1000)})
-            result = {"labels": labels, "model": config.model, "trace": trace}
+            result = {"labels": labels, "model": config.model, "trace": trace,
+                      "trace_id": str(uuid4()), "image_sha256": source_digest}
             if heads is not None:
                 result["heads"] = heads
             if helper is not None:

@@ -2,6 +2,7 @@
 import base64
 import binascii
 import io
+import hashlib
 import json
 
 import httpx
@@ -42,7 +43,7 @@ def decode_input(payload, config):
             image = white.convert("RGB")
             if config.checkpoint is None:
                 image.thumbnail((config.max_edge, config.max_edge), Image.Resampling.LANCZOS)
-            return image, metadata
+            return image, metadata, hashlib.sha256(source).hexdigest()
     except InputFailure:
         raise
     except (binascii.Error, ValueError, OSError, SyntaxError, Image.DecompressionBombError):
