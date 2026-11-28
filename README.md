@@ -58,6 +58,15 @@ Each native run saves `adapter.safetensors` and `report.json`. The `rows` method
 
 The [original native pilot](evidence/native-pilot-384/original.json) and [augmented native pilot](evidence/native-pilot-384/augmented.json) used the converted 8B checkpoint, batch size 8, 65,536 pixels, seed 2026 and 40 output-row fitting epochs. Both evaluated exactly 160 held-out images from 152 products (743 eligible cells). Frozen macro F1 was 0.118006; fitting on 384 originals yielded 0.361791 and including 17 mirrors yielded 0.360256. The [review dashboard report](evidence/native-pilot-384/training.json) projects the original arm, the higher score on this shared pilot. Its revision is the fitted adapter SHA-256. Both raw reports record the identical holdout SHA-256 and per-head support, along with the fitted artifact identities and total runtime. The fit timing includes the merge; this pilot did not time evaluation separately.
 
+Create the dashboard summary from a matched pair of completed 8B receipts. The exporter checks the named base revision, native protocol, shared holdout and frozen scores. It selects the arm with higher fitted mean macro F1, with the original arm winning ties. The output directory must already exist.
+
+```sh
+.venv/bin/python -m native.project_report \
+  --original "$RUNS/native-original/report.json" --augmented "$RUNS/native-augmented/report.json" \
+  --model-id swiss-ai/Apertus-v1.5-8B --base-revision 3b9f74b85572c52584f53c8bc56639d4516fcc12 \
+  --output "$RUNS/training.json"
+```
+
 ## Batch inference
 
 Set `OBLIQUE_API_KEY` or `OBLIQUE_API_KEY_FILE`, `OBLIQUE_BASE_URL` and an existing private `RUNS` directory. The dev-only file carries the sample's final placeholders. After the official final split is available, reuse the dev predictions and classify the actual final images:
