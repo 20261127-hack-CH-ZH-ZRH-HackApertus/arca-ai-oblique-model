@@ -124,13 +124,17 @@ def supervised_rows(rows):
     return supervised, weights
 
 
-def train(args, model, processor, token_ids, dataset, fit):
+def train(args, model, processor, token_ids, dataset, fit, progress=None):
     projections = install(model, args.layers, args.rank, args.alpha)
     trainable = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(trainable, lr=args.learning_rate, weight_decay=0.0)
     supervised, weights = supervised_rows(fit)
     order = list(range(len(supervised)))
     rng = random.Random(args.seed)
+    updates_per_epoch = math.ceil(len(order) / args.accumulate)
+    steps = args.epochs * updates_per_epoch
+    if progress is not None:
+        progress.update("fitting", 0, steps)
     for epoch in range(args.epochs):
         rng.shuffle(order)
         total = 0.0
@@ -150,7 +154,11 @@ def train(args, model, processor, token_ids, dataset, fit):
                 total += loss.detach().item()
             torch.nn.utils.clip_grad_norm_(trainable, 1.0, error_if_nonfinite=True)
             optimizer.step()
+            if progress is not None:
+                progress.update("fitting", epoch * updates_per_epoch + start // args.accumulate + 1, steps)
         print(f"epoch={epoch + 1} supervised_images={len(order)} masked_loss={total / len(order):.6f}")
+    if progress is not None:
+        progress.update("saving_adapter", 0, 1)
     save_lora(args.adapter, projections, args.rank, args.alpha, args.checkpoint, token_ids, args.max_pixels)
     for _, module, name in projections:
         setattr(module, name, getattr(module, name).base)

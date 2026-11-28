@@ -35,15 +35,19 @@ def load_runtime(checkpoint: Path, device: str):
 
 
 @torch.no_grad()
-def extract(rows, dataset, model, processor, max_pixels, batch_size=1):
+def extract(rows, dataset, model, processor, max_pixels, batch_size=1, progress=None, phase="fit_prefill"):
     chunks = []
+    if progress is not None:
+        progress.update(phase, 0, len(rows))
     for start in range(0, len(rows), batch_size):
         images = [read_rgb(row, dataset) for row in rows[start:start + batch_size]]
         chunks.append(image_states(images, model, processor, max_pixels).cpu())
+        if progress is not None:
+            progress.update(phase, start + len(images), len(rows))
     return torch.cat(chunks)
 
 
-def fit_rows(model, token_ids, features, rows, epochs, learning_rate, l2):
+def fit_rows(model, token_ids, features, rows, epochs, learning_rate, l2, progress=None):
     """Fit only selected LM-head rows; each eligible field receives equal objective weight."""
     original = model.lm_head.weight.index_select(0, token_ids.to(model.device)).detach().float()
     states = features.float().to(model.device)
@@ -62,7 +66,9 @@ def fit_rows(model, token_ids, features, rows, epochs, learning_rate, l2):
         targets[d] = (torch.tensor(indexes, device=model.device), torch.tensor(values, device=model.device),
                       torch.tensor(weights, device=model.device))
     optimizer = torch.optim.Adam([delta], lr=learning_rate)
-    for _ in range(epochs):
+    if progress is not None:
+        progress.update("fitting", 0, epochs)
+    for epoch in range(epochs):
         optimizer.zero_grad(set_to_none=True)
         logits = F.linear(states, original + delta)
         losses = [(F.cross_entropy(logits[indexes, OFFSETS[d]], values, reduction="none") * weights).sum() / weights.sum()
@@ -72,6 +78,8 @@ def fit_rows(model, token_ids, features, rows, epochs, learning_rate, l2):
             raise ValueError("non-finite training loss")
         loss.backward()
         optimizer.step()
+        if progress is not None:
+            progress.update("fitting", epoch + 1, epochs)
     return delta.detach().cpu()
 
 

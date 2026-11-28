@@ -10,11 +10,14 @@ from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
 
+from .progress import Progress
+
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "dataset", "derived", "out"):
         parser.add_argument("--" + name, required=True, type=Path)
+    parser.add_argument("--status-file", type=Path, help="dedicated private aggregate progress JSON for this run")
     parser.add_argument("--arm", choices=("original", "augmented"), required=True)
     parser.add_argument("--method", choices=("rows", "lora"), required=True)
     parser.add_argument("--device", choices=("cuda", "mps", "cpu"), default="cuda")
@@ -43,10 +46,12 @@ def parse_args():
         parser.error("invalid learning rate, regularization or LoRA scale")
     if os.path.lexists(args.out) or not args.out.parent.is_dir():
         parser.error("--out must be a new directory inside an existing private output parent")
+    if args.status_file is not None and args.status_file.resolve().is_relative_to(args.out.resolve()):
+        parser.error("--status-file must live outside the new run directory")
     return args
 
 
-def run(args, work):
+def run(args, work, progress):
     import torch
     from . import data, lora, protocol, rows
 
@@ -54,36 +59,40 @@ def run(args, work):
     torch.manual_seed(args.seed)
     args.adapter = work / "adapter.safetensors"
     fit, held = data.load_partitions(args.dataset, args.derived, args.arm, args.max_fit, args.max_holdout)
+    progress.update("loading_model", 0, 1)
     model, processor, ids = rows.load_runtime(args.checkpoint, args.device)
     if args.device == "cuda":
         if model.lm_head.weight.dtype != torch.bfloat16 or not torch.cuda.is_bf16_supported():
             raise ValueError("native CUDA fitting expects a BF16 model and compatible GPU")
         torch.cuda.reset_peak_memory_stats()
 
-    def extract(records):
-        return rows.extract(records, args.dataset, model, processor, args.max_pixels, args.batch_size)
+    def extract(records, phase):
+        return rows.extract(records, args.dataset, model, processor, args.max_pixels, args.batch_size, progress, phase)
 
     def score(states):
         with torch.no_grad():
             decisions = protocol.predictions_from_logits(protocol.decision_logits(model, states, ids))
         return data.evaluate(held, {r["image_id"]: p for r, p in zip(held, decisions, strict=True)})
 
-    valid_states = extract(held)
+    valid_states = extract(held, "validation_prefill")
     frozen = score(valid_states)
     training_start = perf_counter()
     if args.method == "rows":
-        delta = rows.fit_rows(model, ids, extract(fit), fit, args.epochs, args.learning_rate, args.l2)
+        delta = rows.fit_rows(model, ids, extract(fit, "fit_prefill"), fit, args.epochs, args.learning_rate, args.l2, progress)
+        progress.update("saving_adapter", 0, 1)
         rows.save_adapter(args.adapter, delta, ids, args.checkpoint, args.max_pixels)
         rows.apply_adapter(model, processor, ids, args.checkpoint, args.adapter)
         parameters = delta.numel()
     else:
-        parameters = lora.train(args, model, processor, ids, args.dataset, fit)
+        parameters = lora.train(args, model, processor, ids, args.dataset, fit, progress)
         lora.load_lora(model, processor, ids, args.adapter, args.max_pixels, args.checkpoint)
     fit_end = perf_counter()
     # Updating attention changes every visual state; a head-only update leaves the cached states valid.
     if args.method == "lora":
-        valid_states = extract(held)
+        valid_states = extract(held, "postfit_prefill")
+    progress.update("evaluating", 0, 1)
     adapted = score(valid_states)
+    progress.update("evaluating", 1, 1)
     with args.adapter.open("rb") as source:
         adapter_sha = hashlib.file_digest(source, "sha256").hexdigest()
     report = {
@@ -105,14 +114,25 @@ def run(args, work):
 
 def main():
     args = parse_args()
-    with tempfile.TemporaryDirectory(dir=args.out.parent, prefix=".oblique-fit-") as tmp:
-        work = Path(tmp) / "completed"
-        work.mkdir(mode=0o700)
-        run(args, work)
-        if os.path.lexists(args.out):
-            raise FileExistsError(args.out)
-        # A competing successful publisher leaves a nonempty directory, which rename cannot replace.
-        work.rename(args.out)
+    progress = Progress(getattr(args, "status_file", None))
+    try:
+        progress.update("preparing_data", 0, 1)
+        with tempfile.TemporaryDirectory(dir=args.out.parent, prefix=".oblique-fit-") as tmp:
+            work = Path(tmp) / "completed"
+            work.mkdir(mode=0o700)
+            run(args, work, progress)
+            progress.update("publishing", 0, 1)
+            if os.path.lexists(args.out):
+                raise FileExistsError(args.out)
+            # A competing successful publisher leaves a nonempty directory, which rename cannot replace.
+            work.rename(args.out)
+        progress.update("completed", 1, 1)
+    except BaseException as exc:
+        try:
+            progress.fail()
+        except (OSError, ValueError) as failure:
+            exc.add_note(f"Could not write training failure progress ({type(failure).__name__})")
+        raise
     print("Published native adapter and holdout report to", args.out)
 
 
