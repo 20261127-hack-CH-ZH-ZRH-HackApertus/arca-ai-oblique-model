@@ -155,6 +155,8 @@ def create_app(settings=None, upstream=None):
             trace.append({"step": "apertus_classify", "duration_ms": round((monotonic() - started) * 1000)})
             result = {"labels": labels, "model": config.model, "trace": trace,
                       "trace_id": str(uuid4()), "image_sha256": source_digest}
+            if isinstance(app.state.model, NativeApertus):
+                result.update(app.state.model.predict.provenance)
             if heads is not None:
                 result["heads"] = heads
             if helper is not None:

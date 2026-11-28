@@ -7,7 +7,9 @@ import json
 import os
 import tempfile
 from dataclasses import replace
+from importlib.util import find_spec
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
@@ -75,12 +77,59 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(value.json()["labels"], LABELS)
         self.assertEqual([s["step"] for s in value.json()["trace"]], ["decode_image", "apertus_classify"])
         self.assertNotIn("heads", value.json())
+        self.assertNotIn("model_revision", value.json())
+        self.assertNotIn("adapter_sha256", value.json())
         digest = hashlib.sha256(base64.b64decode(photo()["image_base64"])).hexdigest()
         self.assertEqual(value.json()["image_sha256"], digest)
         second = self.client.post("/v1/classify", json=photo(), headers=self.headers)
         self.assertNotEqual(value.json()["trace_id"], second.json()["trace_id"])
         self.assertEqual(second.json()["image_sha256"], digest)
         self.assertEqual(self.model.calls, 2)
+
+    def test_native_receipts_include_only_loaded_artifacts(self):
+        from native.named_checkpoint import SNAPSHOTS
+
+        revision = SNAPSHOTS["swiss-ai/Apertus-v1.5-8B"][0]
+        adapter = hashlib.sha256(b"fixture adapter").hexdigest()
+        for provenance in ({"model_revision": revision}, {"model_revision": revision, "adapter_sha256": adapter}):
+            with self.subTest(provenance=provenance):
+                model = object.__new__(NativeApertus)
+                model.lock = asyncio.Lock()
+                model.predict = SimpleNamespace(provenance=provenance, with_scores=lambda image: (LABELS, {}))
+                with TestClient(create_app(self.config, model)) as client:
+                    reply = client.post("/v1/classify", json=photo(), headers=self.headers)
+                self.assertEqual(reply.status_code, 200)
+                self.assertEqual({k: v for k, v in reply.json().items() if k in {"model_revision", "adapter_sha256"}},
+                                 provenance)
+
+    @unittest.skipUnless(find_spec("torch") and find_spec("safetensors"), "native runtime required")
+    def test_predictor_reports_bytes_merged_during_adapter_rotation(self):
+        import torch
+        from safetensors.torch import save_file
+        from native.named_checkpoint import SNAPSHOTS
+        from native.predictor import load_predictor
+
+        model_id = "swiss-ai/Apertus-v1.5-8B"
+        with tempfile.TemporaryDirectory() as folder:
+            checkpoint = Path(folder)
+            source = checkpoint / "adapter.safetensors"
+            save_file({"delta": torch.ones(1)}, source)
+            original = source.read_bytes()
+
+            def merge(model, processor, ids, checkpoint, snapshot):
+                source.write_bytes(b"replacement")
+                self.assertEqual(snapshot.read_bytes(), original)
+                return 65536
+
+            with patch("native.predictor.verify_checkpoint") as verify, \
+                    patch("native.rows.load_runtime", return_value=(None, None, None)), \
+                    patch("native.rows.apply_adapter", side_effect=merge):
+                fitted = load_predictor(checkpoint, source, "cpu", model_id=model_id)
+                verify.assert_called_once_with(checkpoint.resolve(), model_id)
+                frozen = load_predictor(checkpoint, None, "cpu", model_id=model_id)
+            self.assertEqual(frozen.provenance, {"model_revision": SNAPSHOTS[model_id][0]})
+            expected_digest = hashlib.sha256(original).hexdigest()
+            self.assertEqual(fitted.provenance, {**frozen.provenance, "adapter_sha256": expected_digest})
 
     def test_authenticated_training_status(self):
         self.assertEqual(self.client.get("/v1/training/status").status_code, 401)
