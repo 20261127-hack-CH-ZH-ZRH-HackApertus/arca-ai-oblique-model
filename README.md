@@ -95,6 +95,8 @@ For local GPU inference, use one resident native model and batch prefills instea
 
 The optional JSONL contains each image ID, its six labels, and per-field conditional class probabilities for the review policy. Use `assemble --dev-only` in place of `--final-predictions` to fill reserved final rows with the organizer's placeholders. The prediction receipt times model loading, classification and publication. Use `--model-id swiss-ai/Apertus-v1.5-70B` with the official 70B checkpoint. Both native serving and batch inference verify the named checkpoint's configuration, tokenizer and weight shards before loading it.
 
+The [Brev batch timing](evidence/native-pilot-384/throughput.json) records 160 held-out images on one NVIDIA B200, using the original pilot adapter at 65,536 pixels and a batch size of 16. Loading the model, classifying the images and publishing the six labels and their conditional probabilities took 36.615 seconds, or 4.370 images per second. The timer starts after the split manifest is read.
+
 ## Verification
 
 ```sh

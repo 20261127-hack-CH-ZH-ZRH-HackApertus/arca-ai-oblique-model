@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "kind": "native_apertus_batch_throughput",
+  "model": "swiss-ai/Apertus-v1.5-8B",
+  "adapter_sha256": "21d87f318aeb1fab527b3c35d6029261e911d927a768775552aa07ab143f383d",
+  "provider": "NVIDIA Brev",
+  "gpu": "NVIDIA B200",
+  "completed_at": "2026-11-28T11:35:53.951993619Z",
+  "outputs": [
+    "six_labels_csv",
+    "six_conditional_heads_jsonl"
+  ],
+  "split": "holdout",
+  "image_count": 160,
+  "batch_size": 16,
+  "max_pixels": 65536,
+  "device": "cuda",
+  "seconds_including_load": 36.61512253799992,
+  "images_per_second_including_load": 4.369779176184614
+}
