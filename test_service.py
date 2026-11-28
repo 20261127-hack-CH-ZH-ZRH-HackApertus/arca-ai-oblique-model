@@ -5,6 +5,9 @@ import io
 import hashlib
 import json
 import os
+import tempfile
+from dataclasses import replace
+from pathlib import Path
 from unittest.mock import patch
 import unittest
 
@@ -78,6 +81,24 @@ class ServiceTests(unittest.TestCase):
         self.assertNotEqual(value.json()["trace_id"], second.json()["trace_id"])
         self.assertEqual(second.json()["image_sha256"], digest)
         self.assertEqual(self.model.calls, 2)
+
+    def test_authenticated_training_status(self):
+        self.assertEqual(self.client.get("/v1/training/status").status_code, 401)
+        self.assertEqual(self.client.get("/v1/training/status", headers=self.headers).json()["phase"], "idle")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "progress.json"
+            config = replace(self.config, status_file=path)
+            with TestClient(create_app(config, self.model)) as client:
+                url = "/v1/training/status"
+                self.assertEqual(client.get(url, headers=self.headers).json()["phase"], "idle")
+                measured = {"phase": "validation_prefill", "step": 16, "total_steps": 160,
+                            "elapsed_seconds": 4.2, "updated_at": 1795860000}
+                path.write_text(json.dumps(measured))
+                self.assertEqual(client.get(url, headers=self.headers).json(), {**measured, "phase": "evaluating"})
+                path.write_text('{"private": "sensitive-path"}')
+                bad = client.get(url, headers=self.headers)
+                self.assertEqual(bad.status_code, 503)
+                self.assertNotIn("sensitive-path", bad.text)
 
     def test_requires_native_answer(self):
         self.model.result = {**LABELS, "subject": "bad-output"}

@@ -32,6 +32,7 @@ class Config:
     probe: Path | None = None
     checkpoint: Path | None = None
     adapter: Path | None = None
+    status_file: Path | None = None
     device: str = "cuda"
     request_bytes: int = 16 * 1024 * 1024
     image_pixels: int = 16_000_000
@@ -63,4 +64,5 @@ class Config:
         if device not in {"cuda", "cpu", "mps"}:
             raise ValueError("unsupported native device")
         return cls(key, model, url, upstream_key, optional_path("OBLIQUE_PROBE"), checkpoint, adapter,
-                   device, parallel=parallel, timeout=timeout)
+                   status_file=Path(os.environ["OBLIQUE_TRAINING_STATUS_FILE"]) if os.environ.get("OBLIQUE_TRAINING_STATUS_FILE") else None,
+                   device=device, parallel=parallel, timeout=timeout)

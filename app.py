@@ -51,6 +51,29 @@ def response(data, status=200):
     return JSONResponse(data, status_code=status, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
+def authenticated(request, config):
+    bearer = request.headers.getlist("authorization")
+    return len(bearer) == 1 and hmac.compare_digest(bearer[0].encode(), ("Bearer " + config.api_key).encode())
+
+
+def training_status(path):
+    idle = {"phase": "idle", "step": 0, "total_steps": 0, "elapsed_seconds": 0.0, "updated_at": None}
+    if path is None:
+        return idle
+    try:
+        from native.progress import read_progress
+        value = read_progress(path)
+    except FileNotFoundError:
+        return idle
+    phases = {
+        "preparing_data": "training", "loading_model": "training", "validation_prefill": "evaluating",
+        "fit_prefill": "training", "fitting": "training", "saving_adapter": "training",
+        "postfit_prefill": "evaluating", "evaluating": "evaluating", "publishing": "evaluating",
+        "completed": "completed", "failed": "failed",
+    }
+    return {"phase": phases[value["phase"]], **{k: value[k] for k in ("step", "total_steps", "elapsed_seconds", "updated_at")}}
+
+
 def create_app(settings=None, upstream=None):
     @asynccontextmanager
     async def lifespan(app):
@@ -80,11 +103,20 @@ def create_app(settings=None, upstream=None):
         ok = await app.state.model.ready()
         return response({"ready": ok}, 200 if ok else 503)
 
+    @app.get("/v1/training/status")
+    async def status(request: Request):
+        config = app.state.config
+        if not authenticated(request, config):
+            return response({"error": "valid bearer credential required"}, 401)
+        try:
+            return response(await asyncio.to_thread(training_status, config.status_file))
+        except (ValueError, OSError, KeyError):
+            return response({"error": "training status unavailable"}, 503)
+
     @app.post("/v1/classify")
     async def classify(request: Request):
         config = app.state.config
-        bearer = request.headers.getlist("authorization")
-        if len(bearer) != 1 or not hmac.compare_digest(bearer[0].encode(), ("Bearer " + config.api_key).encode()):
+        if not authenticated(request, config):
             return response({"error": "valid bearer credential required"}, 401)
         if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
             return response({"error": "send application/json"}, 415)
