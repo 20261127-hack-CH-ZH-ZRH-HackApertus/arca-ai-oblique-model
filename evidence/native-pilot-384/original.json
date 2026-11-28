@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "kind": "native_apertus_holdout",
+  "arm": "original",
+  "checkpoint_sha256": "9ce6bcb0adfd339f347b01414d8a55a4a7d22da4518805299871dd6017df7674",
+  "adapter_sha256": "21d87f318aeb1fab527b3c35d6029261e911d927a768775552aa07ab143f383d",
+  "protocol_sha256": "1ca94fd68b73f074050085553c3f3bf0a163e1e6143213801980c0505545d084",
+  "trained_parameters": 167936,
+  "adapter_bytes": 672064,
+  "settings": {
+    "arm": "original",
+    "method": "rows",
+    "device": "cuda",
+    "max_pixels": 65536,
+    "max_fit": null,
+    "max_holdout": null,
+    "batch_size": 8,
+    "epochs": 40,
+    "learning_rate": 0.0003,
+    "seed": 2026,
+    "l2": 0.01,
+    "rank": 8,
+    "alpha": 16,
+    "layers": 4,
+    "accumulate": 8
+  },
+  "packages": {
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130",
+    "transformers": "5.24.1",
+    "Pillow": "13.0.0",
+    "safetensors": "0.8.0"
+  },
+  "split": {
+    "method": "sha256(product_id)%5",
+    "fitting_records": 384,
+    "holdout_images": 160,
+    "holdout_products": 152,
+    "holdout_ids_sha256": "29292aaca9075a072fce950a8125081630cb8716c18f9eb5f6f07837fe79c4a1"
+  },
+  "frozen": {
+    "macro_f1": 0.11800605930730362,
+    "weighted_f1": 0.2651069890428506,
+    "scored_cells": 743,
+    "by_dimension": {
+      "subject": {
+        "support": 151,
+        "macro_f1": 0.14308147577042563,
+        "weighted_f1": 0.463535161479687
+      },
+      "background": {
+        "support": 130,
+        "macro_f1": 0.18551260060694022,
+        "weighted_f1": 0.35560404762146414
+      },
+      "perspective": {
+        "support": 107,
+        "macro_f1": 0.04822695035460993,
+        "weighted_f1": 0.15324451514548948
+      },
+      "individuals": {
+        "support": 130,
+        "macro_f1": 0.18140929535232383,
+        "weighted_f1": 0.2685964709952716
+      },
+      "text_classification": {
+        "support": 147,
+        "macro_f1": 0.09606866002214838,
+        "weighted_f1": 0.1514565959274075
+      },
+      "text_language": {
+        "support": 78,
+        "macro_f1": 0.05373737373737374,
+        "weighted_f1": 0.09196581196581197
+      }
+    }
+  },
+  "fitted": {
+    "macro_f1": 0.36179103644760396,
+    "weighted_f1": 0.6644328190171657,
+    "scored_cells": 743,
+    "by_dimension": {
+      "subject": {
+        "support": 151,
+        "macro_f1": 0.28569554267924735,
+        "weighted_f1": 0.5824933330499811
+      },
+      "background": {
+        "support": 130,
+        "macro_f1": 0.37478991596638656,
+        "weighted_f1": 0.8015772462831287
+      },
+      "perspective": {
+        "support": 107,
+        "macro_f1": 0.12103793309438471,
+        "weighted_f1": 0.2229298562958497
+      },
+      "individuals": {
+        "support": 130,
+        "macro_f1": 0.7797854319593449,
+        "weighted_f1": 0.972114841680059
+      },
+      "text_classification": {
+        "support": 147,
+        "macro_f1": 0.2071174926663579,
+        "weighted_f1": 0.7564001978744254
+      },
+      "text_language": {
+        "support": 78,
+        "macro_f1": 0.40231990231990233,
+        "weighted_f1": 0.5140102063178986
+      }
+    }
+  },
+  "elapsed_seconds": {
+    "fit_and_merge": 56.76170137299982,
+    "total": 142.03322516599997
+  },
+  "peak_cuda_bytes": 19462375424
+}
