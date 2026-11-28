@@ -37,6 +37,12 @@ SOURCE = (
     "experiments/contender/ridge-3072.json", "experiments/contender/ridge-3212.json",
     "experiments/contender/ridge-384-vs-3072.json",
     "experiments/contender/ridge-3072-flip-comparison.json",
+    "experiments/contender/per_head.py", "experiments/contender/test_per_head.py",
+    "experiments/contender/refit_all.py", "experiments/contender/ridge-11869.json",
+    "experiments/contender/ridge-9487.json", "experiments/contender/ridge-9891.json",
+    "experiments/contender/ridge-3072-vs-9487.json",
+    "experiments/contender/ridge-9487-flip-comparison.json",
+    "experiments/contender/ridge-9487-field-comparison.json",
 )
 OPTIONAL_SOURCE = (
     "native/progress.py", "native/test_progress.py", "native/project_report.py",
@@ -99,7 +105,8 @@ def scoped_report(source, lang, demo):
         text = text.replace("](" + original + ")", "](" + public + ")")
     if "](../" in text:
         raise ValueError("review new relative report links before redistributing")
-    private_prefix = "https://github.com/20261127-hack-CH-ZH-ZRH-HackApertus/"
+    org_url = "https://github.com/20261127-hack-CH-ZH-ZRH-HackApertus/"
+    public_repo = "arca-galaxus-entry"
     def public_reference(match):
         path = match.group(3)
         repo = match.group(1)
@@ -116,8 +123,10 @@ def scoped_report(source, lang, demo):
         else:
             raise ValueError("review unfamiliar internal report link before redistributing")
         return target
-    text = re.sub(re.escape(private_prefix) + r"([\w-]+)/(blob|tree)/[a-f0-9]{40}/([^\s)#]+)(?:#[^\s)]+)?",
+    text = re.sub(re.escape(org_url) + rf"(?!{public_repo}/)([\w-]+)/(blob|tree)/[a-f0-9]{{40}}/([^\s)#]+)(?:#[^\s)]+)?",
                   public_reference, text)
+    if re.search(re.escape(org_url) + rf"(?!{public_repo}(?=[/#)\s]|$))", text):
+        raise ValueError("remove unreviewed private repository URL from public report")
     if re.search(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", text, re.I):
         raise ValueError("remove personal email from public report before packaging")
     title, body = text.split("\n", 1)

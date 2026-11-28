@@ -6,12 +6,19 @@ The historical DINOv2-small experiment fitted six ridge heads on features from a
 
 The [native batch timing receipt](src/oblique/evidence/native-pilot-384/throughput.json) records the time for 160 holdout images on a single NVIDIA B200 GPU. It includes model loading and uses the original pilot adapter identified in the training receipt.
 
-The [native ridge receipt](src/oblique/experiments/contender/pilot-ridge.json) records 0.637505 mean macro F1 on the same 160 photos and 743 scored cells. Its weighted F1 was 0.794238. The [selected 3,072-original fit](src/oblique/experiments/contender/ridge-3072.json) produced adapter `cc275db4de69a82ac9df460c6ce6ae96eaba4e4d337f051c13a681e67fbe8e57`, which scored **0.68568** on Kaggle public dev.
+The [native ridge receipt](src/oblique/experiments/contender/pilot-ridge.json) records 0.637505 mean macro F1 on the same 160 photos and 743 scored cells. Its weighted F1 was 0.794238. The [3,072-original fit](src/oblique/experiments/contender/ridge-3072.json) produced adapter `cc275db4de69a82ac9df460c6ce6ae96eaba4e4d337f051c13a681e67fbe8e57`, which scored **0.68568** on Kaggle public dev.
 
 | Training cohort | Held-out images | Eligible cells | Mean macro F1 |
 |---|---:|---:|---:|
 | 384 originals | 2,382 | 10,803 | 0.563917 |
 | 3,072 originals | 2,382 | 10,803 | 0.688313 |
 | 3,072 originals + 140 fitting-only mirrors | 2,382 | 10,803 | 0.689356 |
+| 9,487 originals | 2,382 | 10,803 | 0.748167 |
+| 9,487 originals + 404 fitting-only mirrors | 2,382 | 10,803 | 0.746734 |
 
-The [paired training-size comparison](src/oblique/experiments/contender/ridge-384-vs-3072.json) used the same 1,455 held-out products. Its 95% product-bootstrap interval for the change was +0.104218 to +0.141831. The [augmented fit](src/oblique/experiments/contender/ridge-3212.json) and [paired mirror comparison](src/oblique/experiments/contender/ridge-3072-flip-comparison.json) record a +0.001043 local gain with a 95% interval from −0.001474 to +0.003496. The 3,072-original adapter was the one used for the reported Kaggle score.
+The [paired training-size comparison](src/oblique/experiments/contender/ridge-384-vs-3072.json) used the same 1,455 held-out products. Its 95% product-bootstrap interval for the change was +0.104218 to +0.141831. The [augmented fit](src/oblique/experiments/contender/ridge-3212.json) and [paired mirror comparison](src/oblique/experiments/contender/ridge-3072-flip-comparison.json) record a +0.001043 local gain with a 95% interval from −0.001474 to +0.003496.
+
+
+The [9,487-original run](src/oblique/experiments/contender/ridge-9487.json) produced adapter `a56a50a61fa866eb43fa58d5ca69a952aacc38da2a8c32b161aa4cba8b5c235f`. Kaggle submission **59053735** scored **0.74541 on public dev**. On the canonical 2,382-photo local holdout, its [paired gain over 3,072 originals](src/oblique/experiments/contender/ridge-3072-vs-9487.json) was +0.059854 mean macro F1 with a 95% product-bootstrap interval of +0.034603 to +0.076449. Adding 404 mirrors gave a [local change](src/oblique/experiments/contender/ridge-9487-flip-comparison.json) of −0.001433 (95% interval −0.004421 to +0.001612). The [per-field ridge variant](src/oblique/experiments/contender/ridge-9487-field-comparison.json) scored 0.748022 on this holdout.
+
+The [11,869-original refit](src/oblique/experiments/contender/ridge-11869.json) includes every labelled training original, including the former canonical holdout. A separate model with the same locked settings scored 0.732727 mean macro F1 on 2,422 images from a different product-grouped fold. The refit receipt records no independent local holdout score for the all-training adapter.

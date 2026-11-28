@@ -21,51 +21,69 @@ uv run --script ../galaxus-dataset/prepare.py "$DATASET"
 
 The fitter scores the frozen and fitted model on the same untouched products. Repeat with `--arm augmented` and a new `--out` to compare mirrors. Add `--max-fit 384 --max-holdout 160` to both commands to exercise the bounded pilot size. Aggregate receipts describe each run's actual rows, hyperparameters, timing, holdout identity and adapter digest. For reproduction of a selected run, use its settings and check the holdout digest. The dataset builder writes private training views and manifests under `derived/oblique-v1/` and an aggregate `reports/dataset-comparison.json`.
 
-## Reproduce the selected 3,072-original ridge adapter
+## Reproduce the 9,487-original ridge adapter
 
-The native ridge experiment fits the same 41 answer-token rows from frozen Apertus states. It chooses the penalty and class balancing on a product-grouped validation split inside the fitting population, then refits on all 3,072 fitting originals. The fit receipt reports 512 held-out originals. To reproduce that adapter from `src/oblique/`, create new private output paths under `RUNS`. The cache contains training rows and model states and belongs in private storage.
+The 8B classifier fits 41 answer-token rows from frozen Apertus states. On a product-grouped split inside the 9,487 fitting originals, the ridge fitter selected a penalty of 0.3 and a class-weight exponent of 0.5. It refitted on all 9,487 originals. The [canonical holdout receipt](src/oblique/experiments/contender/ridge-9487.json) records **0.748167 mean macro F1** on 2,382 separate originals. Kaggle submission **59053735** scored **0.74541 on public dev**. From `src/oblique/`, create new private output directories under `RUNS`. The cache contains training rows and frozen model states and belongs in private storage.
 
 ```sh
-PYTHONPATH="$PWD" OBLIQUE_STATE_CACHE="$RUNS/selected-states" .venv/bin/python -B experiments/contender/cache_train.py \
+export PYTHONPATH="$PWD"
+OBLIQUE_STATE_CACHE="$RUNS/full-states" .venv/bin/python -B experiments/contender/cache_train.py \
   --device cuda --method rows --arm original --checkpoint "$CHECKPOINT" --dataset "$DATASET" \
-  --derived "$DATASET/derived/oblique-v1" --out "$RUNS/selected-reference" \
-  --max-fit 3072 --max-holdout 512 --batch-size 8 --max-pixels 65536 --seed 2026
-PYTHONPATH="$PWD" .venv/bin/python -B experiments/contender/run.py \
-  --cache "$RUNS/selected-states" --checkpoint "$CHECKPOINT" --out "$RUNS/selected-ridge"
-export ADAPTER="$RUNS/selected-ridge/adapter.safetensors"
+  --derived "$DATASET/derived/oblique-v1" --out "$RUNS/full-reference" \
+  --batch-size 16 --max-pixels 65536 --seed 2026
+.venv/bin/python -B experiments/contender/run.py --cache "$RUNS/full-states" \
+  --checkpoint "$CHECKPOINT" --out "$RUNS/full-ridge"
+export ADAPTER="$RUNS/full-ridge/adapter.safetensors"
+printf '%s  %s\n' a56a50a61fa866eb43fa58d5ca69a952aacc38da2a8c32b161aa4cba8b5c235f "$ADAPTER" | sha256sum --check
 ```
 
-The [3,072-original fitting receipt](src/oblique/experiments/contender/ridge-3072.json) records the inner split, selected penalty (0.3), class-weight exponent (0.5), six per-field scores and adapter SHA-256 `cc275db4de69a82ac9df460c6ce6ae96eaba4e4d337f051c13a681e67fbe8e57`. The competition submission using that adapter scored **0.68568 on Kaggle public dev**. Check a published adapter before inference.
+### Reproduce the earlier 3,072-original model
+
+The [3,072-original fitting receipt](src/oblique/experiments/contender/ridge-3072.json) records the inner split, six per-field scores and adapter SHA-256 `cc275db4de69a82ac9df460c6ce6ae96eaba4e4d337f051c13a681e67fbe8e57`. That adapter scored 0.68568 on Kaggle public dev.
 
 ```sh
-printf '%s  %s\n' cc275db4de69a82ac9df460c6ce6ae96eaba4e4d337f051c13a681e67fbe8e57 "$ADAPTER" | sha256sum --check
+OBLIQUE_STATE_CACHE="$RUNS/3072-states" .venv/bin/python -B experiments/contender/cache_train.py \
+  --device cuda --method rows --arm original --checkpoint "$CHECKPOINT" --dataset "$DATASET" \
+  --derived "$DATASET/derived/oblique-v1" --out "$RUNS/3072-reference" \
+  --max-fit 3072 --max-holdout 512 --batch-size 8 --max-pixels 65536 --seed 2026
+.venv/bin/python -B experiments/contender/run.py --cache "$RUNS/3072-states" \
+  --checkpoint "$CHECKPOINT" --out "$RUNS/3072-ridge"
+export ADAPTER_3072="$RUNS/3072-ridge/adapter.safetensors"
 ```
 
 ### Compare training size and mirror augmentation
 
-For the 384-original baseline, repeat the two selected-adapter commands above with fresh output and cache directories and the flags `--max-fit 384 --max-holdout 160`. Set `PILOT_ADAPTER` to its fitted `adapter.safetensors`. Generate a common cache for all 2,382 held-out originals with the same native checkpoint and image budget, keeping private records and states inside `RUNS`.
+For the 384-original baseline, repeat the two 3,072-original commands with fresh directories and the flags `--max-fit 384 --max-holdout 160`. Set `PILOT_ADAPTER` to the fitted adapter path. The commands below use exactly the same 2,382 held-out originals for all comparisons. A private mirror cache contains the 404 eligible fitting-only flips.
 
 ```sh
-export PYTHONPATH="$PWD"
-OBLIQUE_STATE_CACHE="$RUNS/full-holdout" .venv/bin/python -B experiments/contender/cache_train.py \
-  --device cuda --method rows --arm original --checkpoint "$CHECKPOINT" --dataset "$DATASET" \
-  --derived "$DATASET/derived/oblique-v1" --out "$RUNS/full-holdout-reference" \
-  --max-fit 3072 --max-holdout 2382 --batch-size 8 --max-pixels 65536 --seed 2026
-.venv/bin/python -B experiments/contender/compare.py --cache "$RUNS/full-holdout" \
-  --checkpoint "$CHECKPOINT" --baseline "$PILOT_ADAPTER" --candidate "$ADAPTER" \
-  --bootstrap 1000 --seed 2026 --out "$RUNS/size-comparison.json"
+.venv/bin/python -B experiments/contender/compare.py --cache "$RUNS/full-states" \
+  --checkpoint "$CHECKPOINT" --baseline "$PILOT_ADAPTER" --candidate "$ADAPTER_3072" \
+  --bootstrap 1000 --seed 2026 --out "$RUNS/size-comparison-3072.json"
+.venv/bin/python -B experiments/contender/compare.py --cache "$RUNS/full-states" \
+  --checkpoint "$CHECKPOINT" --baseline "$ADAPTER_3072" --candidate "$ADAPTER" \
+  --bootstrap 1000 --seed 2026 --out "$RUNS/size-comparison-9487.json"
 .venv/bin/python -B experiments/contender/augment_cache.py capture --dataset "$DATASET" \
   --derived "$DATASET/derived/oblique-v1" --checkpoint "$CHECKPOINT" --out "$RUNS/mirror-states"
-.venv/bin/python -B experiments/contender/augment_cache.py merge --original "$RUNS/selected-states" \
-  --mirrors "$RUNS/mirror-states" --allow-subset --out "$RUNS/augmented-states"
+.venv/bin/python -B experiments/contender/augment_cache.py merge --original "$RUNS/full-states" \
+  --mirrors "$RUNS/mirror-states" --out "$RUNS/augmented-states"
 .venv/bin/python -B experiments/contender/run.py --cache "$RUNS/augmented-states" \
   --checkpoint "$CHECKPOINT" --out "$RUNS/augmented-ridge"
-.venv/bin/python -B experiments/contender/compare.py --cache "$RUNS/full-holdout" \
+.venv/bin/python -B experiments/contender/compare.py --cache "$RUNS/full-states" \
   --checkpoint "$CHECKPOINT" --baseline "$ADAPTER" --candidate "$RUNS/augmented-ridge/adapter.safetensors" \
   --bootstrap 1000 --seed 2026 --out "$RUNS/mirror-comparison.json"
 ```
 
-The merged fitting set contains 3,072 originals and 140 eligible mirrors. The [training-size](src/oblique/experiments/contender/ridge-384-vs-3072.json) and [augmentation](src/oblique/experiments/contender/ridge-3072-flip-comparison.json) comparisons describe the product-grouped holdout and paired bootstrap.
+The [full-cohort mirror comparison](src/oblique/experiments/contender/ridge-9487-flip-comparison.json) uses all 404 eligible mirrors. To reproduce the earlier [3,072-original comparison](src/oblique/experiments/contender/ridge-3072-flip-comparison.json), use `--original "$RUNS/3072-states" --allow-subset` in the merge step, new augmented output paths, and `"$ADAPTER_3072"` as the baseline. That fit includes 140 eligible mirrors.
+
+### Refit on all 11,869 labelled originals
+
+To reproduce the separately frozen all-training adapter, fit using the locked settings selected by the 9,487-original run. The [all-training receipt](src/oblique/experiments/contender/ridge-11869.json) records the resulting SHA-256 and a separate rotated validation run. That validation run fitted 9,447 images and held out 2,422.
+
+```sh
+.venv/bin/python -B experiments/contender/refit_all.py --cache "$RUNS/full-states" \
+  --checkpoint "$CHECKPOINT" --selection-report "$RUNS/full-ridge/report.json" --out "$RUNS/all-ridge"
+printf '%s  %s\n' 82a1d2f231da66ad52e128317193e0327ea070c5d169efa18764bb5f0302280e "$RUNS/all-ridge/adapter.safetensors" | sha256sum --check
+```
 
 ## Classify dev and final
 
