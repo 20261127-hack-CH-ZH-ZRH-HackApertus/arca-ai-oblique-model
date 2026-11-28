@@ -29,10 +29,10 @@ def load_cache(directory, split):
     return records, states, ids, base, int(meta["max_pixels"])
 
 
-def run(args):
+def run(args, *, selector=select_ridge_head, method="native_apertus_class_weighted_ridge"):
     start = perf_counter()
     fit, features, ids, base, pixels = load_cache(args.cache, "fit")
-    delta, selection = select_ridge_head(features, fit, base)
+    delta, selection = selector(features, fit, base)
     with tempfile.TemporaryDirectory(dir=args.out.parent) as tmp:
         staging = Path(tmp) / "completed"
         staging.mkdir(mode=0o700)
@@ -51,7 +51,7 @@ def run(args):
             logits = linear(states.to(weight.dtype), weight)
             return data.evaluate(held, protocol.predictions_from_logits(logits))
         report = {
-            "method": "native_apertus_class_weighted_ridge", "max_pixels": pixels,
+            "method": method, "max_pixels": pixels,
             "checkpoint_sha256": checkpoint_sha, "protocol_sha256": rows.protocol_fingerprint(ids),
             "adapter_sha256": hashlib.sha256(adapter.read_bytes()).hexdigest(), "frozen_at_utc": frozen_at,
             "fit_images": len(fit), "holdout_images": len(held),
