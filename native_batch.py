@@ -34,11 +34,11 @@ def split_images(args):
 
 def classify_batch(classifier, images, with_heads):
     import torch
-    from native.protocol import OFFSETS, decision_logits, image_states
+    from native.protocol import OFFSETS, image_states
 
     with torch.inference_mode():
         hidden = image_states(images, classifier.model, classifier.processor, classifier.max_pixels)
-        logits = decision_logits(classifier.model, hidden, classifier.ids).float()
+        logits = classifier.logits(hidden).float()
         if logits.shape != (len(images), sum(map(len, CLASSES.values()))):
             raise ValueError("classifier returned an unexpected logit shape")
         logits = logits.cpu()
