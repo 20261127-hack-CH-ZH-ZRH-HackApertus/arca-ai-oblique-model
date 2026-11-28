@@ -1,0 +1,5 @@
+torch==2.14.1
+torchvision==0.29.1
+transformers==5.24.1
+safetensors==0.8.0
+huggingface-hub==2.5.0
