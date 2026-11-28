@@ -68,6 +68,22 @@ uv run batch.py --sample "$DATASET/sample_submission.csv" --dev "$DATASET/dev.cs
   --endpoint "$OBLIQUE_BASE_URL" --output "$RUNS/final-submission.csv"
 ```
 
+For local GPU inference, use one resident native model and batch prefills instead of issuing an HTTP request per image. Set `ADAPTER` to the matching private fitted adapter and retain the same `CHECKPOINT` used to fit it.
+
+```sh
+.venv/bin/python native_batch.py predict --split holdout --dataset "$DATASET" --derived "$DATASET/derived/oblique-v1" \
+  --checkpoint "$CHECKPOINT" --adapter "$ADAPTER" --device cuda --batch-size 16 \
+  --out "$RUNS/holdout.csv" --heads-out "$RUNS/holdout.jsonl"
+.venv/bin/python native_batch.py predict --split dev --manifest "$DATASET/dev.csv" \
+  --checkpoint "$CHECKPOINT" --adapter "$ADAPTER" --device cuda --batch-size 16 --out "$RUNS/dev.csv"
+.venv/bin/python native_batch.py predict --split final --manifest "$DATASET/final/final.csv" \
+  --checkpoint "$CHECKPOINT" --adapter "$ADAPTER" --device cuda --batch-size 16 --out "$RUNS/final.csv"
+.venv/bin/python native_batch.py assemble --sample "$DATASET/sample_submission.csv" \
+  --dev-predictions "$RUNS/dev.csv" --final-predictions "$RUNS/final.csv" --output "$RUNS/submission.csv"
+```
+
+The optional JSONL contains each image ID, its six labels, and per-field conditional class probabilities for the review policy. Use `assemble --dev-only` in place of `--final-predictions` to fill reserved final rows with the organizer's placeholders. The prediction receipt times model loading, classification and publication. Use `--model-id swiss-ai/Apertus-v1.5-70B` with the official 70B checkpoint. Both native serving and batch inference verify the named checkpoint's configuration, tokenizer and weight shards before loading it.
+
 ## Verification
 
 ```sh
