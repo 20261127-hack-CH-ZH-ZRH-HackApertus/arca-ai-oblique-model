@@ -18,7 +18,7 @@ class NativeApertus:
     def __init__(self, config):
         from native.predictor import load_predictor
 
-        self.predict = load_predictor(config.checkpoint, config.adapter, config.device)
+        self.predict = load_predictor(config.checkpoint, config.adapter, config.device, model_id=config.model)
         self.lock = asyncio.Lock()
 
     async def ready(self):

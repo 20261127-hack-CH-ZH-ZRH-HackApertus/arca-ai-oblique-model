@@ -6,6 +6,7 @@ import torch
 from safetensors import safe_open
 
 from . import lora, rows
+from .named_checkpoint import verify_checkpoint
 from contract import CLASSES
 from .protocol import OFFSETS, decision_logits, predictions_from_logits, state
 
@@ -35,8 +36,9 @@ class Classifier:
         return labels, heads
 
 
-def load_predictor(checkpoint, adapter, device):
+def load_predictor(checkpoint, adapter, device, *, model_id):
     checkpoint = Path(checkpoint).resolve(strict=True)
+    verify_checkpoint(checkpoint, model_id)
     model, processor, ids = rows.load_runtime(checkpoint, device)
     max_pixels = 262144
     if adapter is not None:

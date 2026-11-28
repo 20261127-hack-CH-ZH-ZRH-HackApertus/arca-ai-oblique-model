@@ -73,6 +73,19 @@ class DecisionTests(unittest.TestCase):
         torch.set_num_threads(1)
         write_tiny_checkpoint(cls.processor_path, cls.checkpoint)
 
+    def fixture_predictor(self, artifact):
+        with patch("native.predictor.verify_checkpoint") as verifier:
+            model_id = "swiss-ai/Apertus-v1.5-8B"
+            predictor = load_predictor(self.checkpoint, artifact, "cpu", model_id=model_id)
+            verifier.assert_called_once_with(self.checkpoint.resolve(), model_id)
+            return predictor
+
+    def test_deployment_rejects_random_model(self):
+        with patch("native.rows.load_runtime") as loader:
+            with self.assertRaisesRegex(ValueError, "checkpoint asset|differs"):
+                load_predictor(self.checkpoint, None, "cpu", model_id="swiss-ai/Apertus-v1.5-8B")
+            loader.assert_not_called()
+
     def setUp(self):
         self.model, self.processor, self.ids = native.load_runtime(self.checkpoint, "cpu")
         self.images = [Image.new("RGB", (128, 128), "black"), Image.new("RGB", (256, 96), "red")]
@@ -137,7 +150,7 @@ class DecisionTests(unittest.TestCase):
         torch.testing.assert_close(fresh.get_input_embeddings().weight, inputs)
         torch.testing.assert_close(adapted, baseline + torch.nn.functional.linear(features, delta))
         self.assert_six_decisions(adapted)
-        predictor = load_predictor(self.checkpoint, artifact, "cpu")
+        predictor = self.fixture_predictor(artifact)
         labels, heads = predictor.with_scores(self.images[0])
         self.assertEqual(labels, protocol.predictions_from_logits(adapted)[0])
         for field, choices in CLASSES.items():
@@ -182,7 +195,7 @@ class DecisionTests(unittest.TestCase):
         lora.load_lora(fresh, self.processor, self.ids, artifact, PIXELS, self.checkpoint)
         torch.testing.assert_close(self.logits(fresh), updated, atol=1e-5, rtol=1e-4)
         self.assert_six_decisions(updated)
-        self.assertEqual(load_predictor(self.checkpoint, artifact, "cpu")(self.images[0]),
+        self.assertEqual(self.fixture_predictor(artifact)(self.images[0]),
                          protocol.predictions_from_logits(updated)[0])
 
 

@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from native.named_checkpoint import SNAPSHOTS
+
 
 def secret(name):
     filename = os.environ.get(name + "_FILE")
@@ -41,8 +43,8 @@ class Config:
     def from_env(cls):
         key = batch_token()
         model = os.environ["APERTUS_MODEL"].strip()
-        if not model:
-            raise ValueError("set APERTUS_MODEL to the deployed model identifier")
+        if model not in SNAPSHOTS:
+            raise ValueError("APERTUS_MODEL must be an approved Swiss AI Apertus v1.5 model ID")
         checkpoint, adapter = optional_path("OBLIQUE_CHECKPOINT"), optional_path("OBLIQUE_ADAPTER")
         if adapter and not checkpoint:
             raise ValueError("an adapter requires its matching native checkpoint")

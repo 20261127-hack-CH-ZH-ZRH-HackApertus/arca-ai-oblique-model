@@ -2,6 +2,8 @@ import base64
 import io
 import hashlib
 import json
+import os
+from unittest.mock import patch
 import unittest
 
 import httpx
@@ -46,6 +48,15 @@ class ServiceTests(unittest.TestCase):
         self.model = StubModel()
         self.client = self.enterContext(TestClient(create_app(self.config, self.model)))
         self.headers = {"Authorization": "Bearer " + self.config.api_key}
+
+    def test_production_configuration_accepts_only_named_models(self):
+        env = {"OBLIQUE_API_KEY": "fixture-oblique-token", "APERTUS_API_KEY": "fixture-apertus-token",
+               "APERTUS_BASE_URL": "http://apertus.invalid/v1", "APERTUS_MODEL": "swiss-ai/Apertus-v1.5-8B"}
+        with patch.dict(os.environ, env, clear=True):
+            self.assertEqual(Config.from_env().model, env["APERTUS_MODEL"])
+            os.environ["APERTUS_MODEL"] = "unrelated"
+            with self.assertRaisesRegex(ValueError, "approved Swiss AI"):
+                Config.from_env()
 
     def test_authentication_and_readiness(self):
         self.assertEqual(self.client.get("/healthz").status_code, 200)
