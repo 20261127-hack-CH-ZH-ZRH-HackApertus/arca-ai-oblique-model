@@ -1,0 +1,20 @@
+{
+  "scope": "training_holdout",
+  "model": "swiss-ai/Apertus-v1.5-8B",
+  "revision": "898d9479945191c00abfbc1497ee51320a582ec1d9a669bc411a5fd19b649b26",
+  "device": "cuda",
+  "fit_images": 9891,
+  "validation_images": 2382,
+  "validation_products": 1455,
+  "mean_macro_f1": 0.3280149446039922,
+  "per_head_macro_f1": {
+    "subject": 0.25108264407302594,
+    "background": 0.3943727828686235,
+    "perspective": 0.12632095153129855,
+    "individuals": 0.7662784070085846,
+    "text_classification": 0.1879390834807092,
+    "text_language": 0.24209579866171166
+  },
+  "fit_seconds": 1400.6694738279994,
+  "evaluation_seconds": null
+}
