@@ -21,21 +21,51 @@ uv run --script ../galaxus-dataset/prepare.py "$DATASET"
 
 The fitter scores the frozen and fitted model on the same untouched products. Repeat with `--arm augmented` and a new `--out` to compare mirrors. Add `--max-fit 384 --max-holdout 160` to both commands to exercise the bounded pilot size. Aggregate receipts describe each run's actual rows, hyperparameters, timing, holdout identity and adapter digest. For reproduction of a selected run, use its settings and check the holdout digest. The dataset builder writes private training views and manifests under `derived/oblique-v1/` and an aggregate `reports/dataset-comparison.json`.
 
-## Fit the ridge candidate
+## Reproduce the selected 3,072-original ridge adapter
 
-The native ridge experiment fits the same 41 answer-token rows from frozen Apertus states. It chooses the penalty and class balancing on a product-grouped validation split inside the fitting population, then refits on all 384 fitting originals. To reproduce its 160-image held-out evaluation from `src/oblique/`, create new private output paths under `RUNS`. The cache contains training rows and model states and belongs in private storage.
+The native ridge experiment fits the same 41 answer-token rows from frozen Apertus states. It chooses the penalty and class balancing on a product-grouped validation split inside the fitting population, then refits on all 3,072 fitting originals. The fit receipt reports 512 held-out originals. To reproduce that adapter from `src/oblique/`, create new private output paths under `RUNS`. The cache contains training rows and model states and belongs in private storage.
 
 ```sh
-PYTHONPATH="$PWD" OBLIQUE_STATE_CACHE="$RUNS/pilot-states" .venv/bin/python -B experiments/contender/cache_train.py \
+PYTHONPATH="$PWD" OBLIQUE_STATE_CACHE="$RUNS/selected-states" .venv/bin/python -B experiments/contender/cache_train.py \
   --device cuda --method rows --arm original --checkpoint "$CHECKPOINT" --dataset "$DATASET" \
-  --derived "$DATASET/derived/oblique-v1" --out "$RUNS/pilot-reference" \
-  --max-fit 384 --max-holdout 160 --batch-size 8 --max-pixels 65536 --seed 2026
+  --derived "$DATASET/derived/oblique-v1" --out "$RUNS/selected-reference" \
+  --max-fit 3072 --max-holdout 512 --batch-size 8 --max-pixels 65536 --seed 2026
 PYTHONPATH="$PWD" .venv/bin/python -B experiments/contender/run.py \
-  --cache "$RUNS/pilot-states" --checkpoint "$CHECKPOINT" --out "$RUNS/pilot-ridge"
-export ADAPTER="$RUNS/pilot-ridge/adapter.safetensors"
+  --cache "$RUNS/selected-states" --checkpoint "$CHECKPOINT" --out "$RUNS/selected-ridge"
+export ADAPTER="$RUNS/selected-ridge/adapter.safetensors"
 ```
 
-The [ridge evaluation receipt](src/oblique/experiments/contender/pilot-ridge.json) records the selected settings, holdout digest, six per-field scores and the SHA-256 of the measured adapter.
+The [3,072-original fitting receipt](src/oblique/experiments/contender/ridge-3072.json) records the inner split, selected penalty (0.3), class-weight exponent (0.5), six per-field scores and adapter SHA-256 `cc275db4de69a82ac9df460c6ce6ae96eaba4e4d337f051c13a681e67fbe8e57`. The competition submission using that adapter scored **0.68568 on Kaggle public dev**. Check a published adapter before inference.
+
+```sh
+printf '%s  %s\n' cc275db4de69a82ac9df460c6ce6ae96eaba4e4d337f051c13a681e67fbe8e57 "$ADAPTER" | sha256sum --check
+```
+
+### Compare training size and mirror augmentation
+
+For the 384-original baseline, repeat the two selected-adapter commands above with fresh output and cache directories and the flags `--max-fit 384 --max-holdout 160`. Set `PILOT_ADAPTER` to its fitted `adapter.safetensors`. Generate a common cache for all 2,382 held-out originals with the same native checkpoint and image budget, keeping private records and states inside `RUNS`.
+
+```sh
+export PYTHONPATH="$PWD"
+OBLIQUE_STATE_CACHE="$RUNS/full-holdout" .venv/bin/python -B experiments/contender/cache_train.py \
+  --device cuda --method rows --arm original --checkpoint "$CHECKPOINT" --dataset "$DATASET" \
+  --derived "$DATASET/derived/oblique-v1" --out "$RUNS/full-holdout-reference" \
+  --max-fit 3072 --max-holdout 2382 --batch-size 8 --max-pixels 65536 --seed 2026
+.venv/bin/python -B experiments/contender/compare.py --cache "$RUNS/full-holdout" \
+  --checkpoint "$CHECKPOINT" --baseline "$PILOT_ADAPTER" --candidate "$ADAPTER" \
+  --bootstrap 1000 --seed 2026 --out "$RUNS/size-comparison.json"
+.venv/bin/python -B experiments/contender/augment_cache.py capture --dataset "$DATASET" \
+  --derived "$DATASET/derived/oblique-v1" --checkpoint "$CHECKPOINT" --out "$RUNS/mirror-states"
+.venv/bin/python -B experiments/contender/augment_cache.py merge --original "$RUNS/selected-states" \
+  --mirrors "$RUNS/mirror-states" --allow-subset --out "$RUNS/augmented-states"
+.venv/bin/python -B experiments/contender/run.py --cache "$RUNS/augmented-states" \
+  --checkpoint "$CHECKPOINT" --out "$RUNS/augmented-ridge"
+.venv/bin/python -B experiments/contender/compare.py --cache "$RUNS/full-holdout" \
+  --checkpoint "$CHECKPOINT" --baseline "$ADAPTER" --candidate "$RUNS/augmented-ridge/adapter.safetensors" \
+  --bootstrap 1000 --seed 2026 --out "$RUNS/mirror-comparison.json"
+```
+
+The merged fitting set contains 3,072 originals and 140 eligible mirrors. The [training-size](src/oblique/experiments/contender/ridge-384-vs-3072.json) and [augmentation](src/oblique/experiments/contender/ridge-3072-flip-comparison.json) comparisons describe the product-grouped holdout and paired bootstrap.
 
 ## Classify dev and final
 
@@ -70,6 +100,6 @@ HF_HUB_OFFLINE=1 .venv/bin/python -B test_native_batch.py --processor "$TINY_PRO
 
 ## Provenance and hand-in
 
-The [release manifest](entry-manifest.json) lists the exact source commits and the SHA-256 of each file. The report adapts the Hack Apertus Zürich technical-report template from the organiser's revision `69fee9ad161fadb6a274c00c1791c31d2bce293d`, credited at the end of the report under CC BY 4.0. The organiser's source template includes its [Apache License, Version 2.0](docs/template-LICENSE.txt). The public repository owner must confirm rights to publish the team code and modified weights under the applicable event terms. Kaggle data access and the authorised base checkpoint have separate terms.
+The [release manifest](entry-manifest.json) lists the exact source commits and the SHA-256 of each file. The report adapts the Hack Apertus Zürich technical-report template from the organiser's revision `69fee9ad161fadb6a274c00c1791c31d2bce293d`, credited at the end of the report under CC BY 4.0. The organiser's source template includes its [Apache License, Version 2.0](docs/template-LICENSE.txt). The team approved public release of the competition source and the selected adapter. Kaggle data access and the authorised base checkpoint have separate terms.
 
-The archive overlays the organiser's pinned repository. Create the public challenge entry using the organiser's **Use this template** action, then apply the reviewed files. The Sprintd entry, Kaggle final selection, public weight revision, source commit reference and viewable demo URL each require their own submission receipt.
+The archive overlays the organiser's pinned repository. Create the public challenge entry using the organiser's **Use this template** action, then apply the reviewed files. The technical report records the competition and publication receipts available at hand-in.

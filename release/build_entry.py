@@ -32,6 +32,11 @@ SOURCE = (
     "experiments/contender/README.md", "experiments/contender/cache_train.py", "experiments/contender/fit_head.py",
     "experiments/contender/run.py", "experiments/contender/test_fit_head.py",
     "experiments/contender/pilot-ridge.json", "experiments/contender/pilot-lora.json",
+    "experiments/contender/compare.py", "experiments/contender/test_compare.py",
+    "experiments/contender/augment_cache.py", "experiments/contender/test_augment_cache.py",
+    "experiments/contender/ridge-3072.json", "experiments/contender/ridge-3212.json",
+    "experiments/contender/ridge-384-vs-3072.json",
+    "experiments/contender/ridge-3072-flip-comparison.json",
 )
 OPTIONAL_SOURCE = (
     "native/progress.py", "native/test_progress.py", "native/project_report.py",
@@ -94,15 +99,37 @@ def scoped_report(source, lang, demo):
         text = text.replace("](" + original + ")", "](" + public + ")")
     if "](../" in text:
         raise ValueError("review new relative report links before redistributing")
+    private_prefix = "https://github.com/20261127-hack-CH-ZH-ZRH-HackApertus/"
+    def public_reference(match):
+        path = match.group(3)
+        repo = match.group(1)
+        if repo == "arca-ai-oblique-model" and path in SOURCE + OPTIONAL_SOURCE:
+            target = "src/oblique/" + path
+        elif repo == "arca-ai-oblique-model" and path == "experiments/contender":
+            target = "src/oblique/experiments/contender/ridge-384-vs-3072.json"
+        elif repo == "galaxus-dataset" and path in DATA + OPTIONAL_DATA:
+            target = "src/galaxus-dataset/" + path
+        elif repo == "project-knowledge-graph" and "release-inventory/" in path:
+            target = "technical_report.md#2-architecture" if lang == "en" else "technical_report-es.md"
+        elif repo == "arca-ai-apertus-70B-model" and path == "verification/b200-offload-20261128.json":
+            target = "https://huggingface.co/swiss-ai/Apertus-v1.5-70B/tree/d17c94bd367c1a9757eadcda634e560a5a8a77f6"
+        else:
+            raise ValueError("review unfamiliar internal report link before redistributing")
+        return target
+    text = re.sub(re.escape(private_prefix) + r"([\w-]+)/(blob|tree)/[a-f0-9]{40}/([^\s)#]+)(?:#[^\s)]+)?",
+                  public_reference, text)
+    if re.search(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", text, re.I):
+        raise ValueError("remove personal email from public report before packaging")
     title, body = text.split("\n", 1)
     if not demo:
         state = "Viewable URL pending." if lang == "en" else "URL pública pendiente."
     else:
         state = demo
-    if not re.search(r"(?im)^\*\*demo(?:\*\*|:)", text):
+    pattern = r"(?im)^(?:[-*] )?\*\*(?:demo|vídeo|video)(?:\*\*:|:\*\*|\*\*)[^\n]*"
+    if not re.search(pattern, text):
         text = f"{title}\n\n**Demo** {state}\n{body}"
-    elif demo and demo not in text:
-        raise ValueError("the verified public demo must match the release report")
+    elif demo:
+        text = re.sub(pattern, lambda _: "**Demo** " + demo, text, count=1)
     guide = ("[Reproduction commands for this repository](RUN.md)" if lang == "en"
              else "[Instrucciones para reproducir este repositorio](RUN.md)")
     return text.replace(title + "\n", title + "\n\n" + guide + "\n", 1).encode()
