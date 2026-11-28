@@ -2,6 +2,8 @@
 
 **Team** ARCA ( Oblique Model ) · **Challenge** Six-field product image classification.
 
+The team selected Kaggle submission **59053937** for final judging. Its 11,869-original adapter scored **0.75073 on public dev**. To reproduce it, prepare the data and environment, run the 9,487-original fit, then run the all-training refit.
+
 The attached [technical report](technical_report.md) and pitch deck describe ARCA. The competition classifier, its reproducible training code, test fixtures and measured aggregate results are in `src/oblique/`. Dataset construction is in `src/galaxus-dataset/`. All required project source for the following commands is present in this repository.
 
 ## Reproduce the classifier
@@ -14,12 +16,9 @@ cd src/oblique
 uv sync --locked
 uv pip install --python .venv/bin/python -r native-requirements.txt
 uv run --script ../galaxus-dataset/prepare.py "$DATASET"
-.venv/bin/python -B -m native.train --device cuda --method rows --arm original \
-  --checkpoint "$CHECKPOINT" --dataset "$DATASET" --derived "$DATASET/derived/oblique-v1" \
-  --out "$RUNS/original" --batch-size 8 --max-pixels 65536 --seed 2026
 ```
 
-The fitter scores the frozen and fitted model on the same untouched products. Repeat with `--arm augmented` and a new `--out` to compare mirrors. Add `--max-fit 384 --max-holdout 160` to both commands to exercise the bounded pilot size. Aggregate receipts describe each run's actual rows, hyperparameters, timing, holdout identity and adapter digest. For reproduction of a selected run, use its settings and check the holdout digest. The dataset builder writes private training views and manifests under `derived/oblique-v1/` and an aggregate `reports/dataset-comparison.json`.
+The dataset builder writes private training views and manifests under `derived/oblique-v1/` and an aggregate `reports/dataset-comparison.json`.
 
 ## Reproduce the 9,487-original ridge adapter
 
@@ -75,14 +74,15 @@ For the 384-original baseline, repeat the two 3,072-original commands with fresh
 
 The [full-cohort mirror comparison](src/oblique/experiments/contender/ridge-9487-flip-comparison.json) uses all 404 eligible mirrors. To reproduce the earlier [3,072-original comparison](src/oblique/experiments/contender/ridge-3072-flip-comparison.json), use `--original "$RUNS/3072-states" --allow-subset` in the merge step, new augmented output paths, and `"$ADAPTER_3072"` as the baseline. That fit includes 140 eligible mirrors.
 
-### Refit on all 11,869 labelled originals
+## Reproduce the selected 11,869-original adapter
 
-To reproduce the separately frozen all-training adapter, fit using the locked settings selected by the 9,487-original run. The [all-training receipt](src/oblique/experiments/contender/ridge-11869.json) records the resulting SHA-256 and a separate rotated validation run. That validation run fitted 9,447 images and held out 2,422.
+Use the cache and settings from the 9,487-original run. The selected refit uses all 11,869 labelled originals from 7,258 products. The [all-training receipt](src/oblique/experiments/contender/ridge-11869.json) records the resulting SHA-256 and a separate rotated validation run. That validation run fitted 9,447 images and held out 2,422.
 
 ```sh
 .venv/bin/python -B experiments/contender/refit_all.py --cache "$RUNS/full-states" \
   --checkpoint "$CHECKPOINT" --selection-report "$RUNS/full-ridge/report.json" --out "$RUNS/all-ridge"
-printf '%s  %s\n' 82a1d2f231da66ad52e128317193e0327ea070c5d169efa18764bb5f0302280e "$RUNS/all-ridge/adapter.safetensors" | sha256sum --check
+export ADAPTER="$RUNS/all-ridge/adapter.safetensors"
+printf '%s  %s\n' 82a1d2f231da66ad52e128317193e0327ea070c5d169efa18764bb5f0302280e "$ADAPTER" | sha256sum --check
 ```
 
 ## Classify dev and final
