@@ -21,15 +21,31 @@ uv run --script ../galaxus-dataset/prepare.py "$DATASET"
 
 The fitter scores the frozen and fitted model on the same untouched products. Repeat with `--arm augmented` and a new `--out` to compare mirrors. Add `--max-fit 384 --max-holdout 160` to both commands to exercise the bounded pilot size. Aggregate receipts describe each run's actual rows, hyperparameters, timing, holdout identity and adapter digest. For reproduction of a selected run, use its settings and check the holdout digest. The dataset builder writes private training views and manifests under `derived/oblique-v1/` and an aggregate `reports/dataset-comparison.json`.
 
+## Fit the ridge candidate
+
+The native ridge experiment fits the same 41 answer-token rows from frozen Apertus states. It chooses the penalty and class balancing on a product-grouped validation split inside the fitting population, then refits on all 384 fitting originals. To reproduce its 160-image held-out evaluation from `src/oblique/`, create new private output paths under `RUNS`. The cache contains training rows and model states and belongs in private storage.
+
+```sh
+PYTHONPATH="$PWD" OBLIQUE_STATE_CACHE="$RUNS/pilot-states" .venv/bin/python -B experiments/contender/cache_train.py \
+  --device cuda --method rows --arm original --checkpoint "$CHECKPOINT" --dataset "$DATASET" \
+  --derived "$DATASET/derived/oblique-v1" --out "$RUNS/pilot-reference" \
+  --max-fit 384 --max-holdout 160 --batch-size 8 --max-pixels 65536 --seed 2026
+PYTHONPATH="$PWD" .venv/bin/python -B experiments/contender/run.py \
+  --cache "$RUNS/pilot-states" --checkpoint "$CHECKPOINT" --out "$RUNS/pilot-ridge"
+export ADAPTER="$RUNS/pilot-ridge/adapter.safetensors"
+```
+
+The [ridge evaluation receipt](src/oblique/experiments/contender/pilot-ridge.json) records the selected settings, holdout digest, six per-field scores and the SHA-256 of the measured adapter.
+
 ## Classify dev and final
 
-Run this from `src/oblique` after fitting. The organiser supplies the final manifest and decryption instructions. Set `FINAL_MANIFEST` to the path of the authorised final manifest. Use the selected adapter for both inferences.
+Run this from `src/oblique` after fitting. The organiser supplies the final manifest and decryption instructions. Set `FINAL_MANIFEST` to the path of the authorised final manifest. Keep each split's official image directory beside its manifest, with the image paths the organiser supplies. Use the selected adapter for both inferences.
 
 ```sh
 .venv/bin/python -B native_batch.py predict --split dev --manifest "$DATASET/dev.csv" \
-  --checkpoint "$CHECKPOINT" --adapter "$RUNS/original/adapter.safetensors" --out "$RUNS/dev.csv"
+  --checkpoint "$CHECKPOINT" --adapter "$ADAPTER" --out "$RUNS/dev.csv"
 .venv/bin/python -B native_batch.py predict --split final --manifest "$FINAL_MANIFEST" \
-  --checkpoint "$CHECKPOINT" --adapter "$RUNS/original/adapter.safetensors" --out "$RUNS/final.csv"
+  --checkpoint "$CHECKPOINT" --adapter "$ADAPTER" --out "$RUNS/final.csv"
 .venv/bin/python -B native_batch.py assemble --sample "$DATASET/sample_submission.csv" \
   --dev-predictions "$RUNS/dev.csv" --final-predictions "$RUNS/final.csv" --output "$RUNS/submission.csv"
 ```

@@ -28,8 +28,17 @@ SOURCE = (
     "native/rows.py", "native/test_data.py", "native/test_named_checkpoint.py", "native/train.py",
     "evidence/visual-probe-384.json", "evidence/native-pilot-384/augmented.json",
     "evidence/native-pilot-384/original.json", "evidence/native-pilot-384/training.json",
+    "evidence/native-pilot-384/throughput.json",
+    "experiments/contender/README.md", "experiments/contender/cache_train.py", "experiments/contender/fit_head.py",
+    "experiments/contender/run.py", "experiments/contender/test_fit_head.py",
+    "experiments/contender/pilot-ridge.json", "experiments/contender/pilot-lora.json",
 )
-OPTIONAL_SOURCE = ("native/progress.py", "native/test_progress.py")
+OPTIONAL_SOURCE = (
+    "native/progress.py", "native/test_progress.py", "native/project_report.py",
+    "test_project_report.py",
+    "evidence/native-full-holdout/original.json", "evidence/native-full-holdout/augmented.json",
+    "evidence/native-full-holdout/training.json",
+)
 DATA = (".gitignore", "curation/build.py", "curation/benchmark.py", "curation/test_build.py",
         "reports/dataset-comparison.json")
 OPTIONAL_DATA = ("curation/proposals.py", "curation/test_proposals.py",
@@ -123,6 +132,7 @@ def records(root, args):
         for name in (*required, *(f for f in optional if f in repo.files)):
             package[prefix + name] = repo.blob(name)
     for source, target in (
+        ("template-readme.md", "README.md"),
         ("prepare.py", "src/galaxus-dataset/prepare.py"),
         ("entry.md", "RUN.md"),
         ("architecture.md", "docs/architecture.md"),
