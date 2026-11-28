@@ -1,3 +1,5 @@
+import asyncio
+import threading
 import base64
 import io
 import hashlib
@@ -10,7 +12,7 @@ import httpx
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app import create_app
+from app import NativeApertus, create_app
 from config import Config
 from contract import CLASSES
 from services import ApertusHTTP, ModelFailure, decode_input, image_message
@@ -99,6 +101,32 @@ class ServiceTests(unittest.TestCase):
 
 
 class WireTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cancelled_request_keeps_worker_exclusive(self):
+        entered, allow_exit = threading.Event(), threading.Event()
+        seen = []
+        class Predictor:
+            def with_scores(self, image):
+                seen.append(image)
+                if image == "one":
+                    entered.set()
+                    allow_exit.wait(2)
+                return LABELS, {}
+        model = object.__new__(NativeApertus)
+        model.predict, model.lock = Predictor(), asyncio.Lock()
+        first = asyncio.create_task(model.classify("one", {}, None))
+        self.assertTrue(await asyncio.to_thread(entered.wait, 1))
+        first.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await first
+        self.assertTrue(model.lock.locked())
+        second = asyncio.create_task(model.classify("two", {}, None))
+        await asyncio.sleep(0)
+        self.assertEqual(seen, ["one"])
+        allow_exit.set()
+        await asyncio.wait_for(second, 2)
+        self.assertEqual(seen, ["one", "two"])
+        self.assertFalse(model.lock.locked())
+
     async def test_upstream_schema_and_identity(self):
         config = Config("fixture-oblique-token", "fixture-apertus", "http://upstream.invalid/v1", "fixture-apertus-token")
         model = ApertusHTTP(config)

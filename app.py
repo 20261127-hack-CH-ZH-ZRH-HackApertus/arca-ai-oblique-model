@@ -25,8 +25,22 @@ class NativeApertus:
         return True
 
     async def classify(self, image, metadata, helper):
-        async with self.lock:
-            labels, heads = await asyncio.to_thread(self.predict.with_scores, image)
+        await self.lock.acquire()
+        # A worker thread outlives a disconnected client. Release the model only when it exits.
+        loop = asyncio.get_running_loop()
+        try:
+            worker = loop.run_in_executor(None, self.predict.with_scores, image)
+        except BaseException:
+            self.lock.release()
+            raise
+
+        def finished(future):
+            self.lock.release()
+            if not future.cancelled():
+                future.exception()
+
+        worker.add_done_callback(finished)
+        labels, heads = await asyncio.shield(worker)
         return validate_labels(labels), heads
 
     async def close(self):
